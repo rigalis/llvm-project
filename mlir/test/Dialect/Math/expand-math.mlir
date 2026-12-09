@@ -118,6 +118,66 @@ func.func @ctlz(%arg: i32) -> i32 {
 
 // -----
 
+func.func @ctlz_i5(%arg: i8) -> i5 {
+  %t = arith.trunci %arg : i8 to i5
+  %res = math.ctlz %t : i5
+  return %res : i5
+}
+
+// Non-power-of-two bitwidth must still cover all bitwidth - 1 positions.
+// CHECK-LABEL: @ctlz_i5
+// CHECK-SAME: %[[ARG0:.+]]: i8
+// CHECK-DAG: %[[C0:.+]] = arith.constant 0 : i5
+// CHECK-DAG: %[[C1:.+]] = arith.constant 1 : i5
+// CHECK-DAG: %[[C2:.+]] = arith.constant 2 : i5
+// CHECK-DAG: %[[C5:.+]] = arith.constant 5 : i5
+// CHECK-DAG: %[[C7:.+]] = arith.constant 7 : i5
+// CHECK-DAG: %[[C15:.+]] = arith.constant 15 : i5
+
+// CHECK: %[[TRUNC:.+]] = arith.trunci %[[ARG0]] : i8 to i5
+// CHECK: %[[PRED:.+]] = arith.cmpi ule, %[[TRUNC]], %[[C7]]
+// CHECK: %[[SHL:.+]] = arith.shli %[[TRUNC]], %[[C2]]
+// CHECK: %[[SELX0:.+]] = arith.select %[[PRED]], %[[SHL]], %[[TRUNC]]
+// CHECK: %[[SELY0:.+]] = arith.select %[[PRED]], %[[C2]], %[[C0]]
+
+// CHECK: %[[PRED:.+]] = arith.cmpi ule, %[[SELX0]], %[[C15]]
+// CHECK: %[[ADD:.+]] = arith.addi %[[SELY0]], %[[C1]]
+// CHECK: %[[SHL:.+]] = arith.shli %[[SELX0]], %[[C1]]
+// CHECK: %[[SELX1:.+]] = arith.select %[[PRED]], %[[SHL]], %[[SELX0]]
+// CHECK: %[[SELY1:.+]] = arith.select %[[PRED]], %[[ADD]], %[[SELY0]]
+
+// CHECK: %[[PRED:.+]] = arith.cmpi ule, %[[SELX1]], %[[C15]]
+// CHECK: %[[ADD:.+]] = arith.addi %[[SELY1]], %[[C1]]
+// CHECK: %[[SELY2:.+]] = arith.select %[[PRED]], %[[ADD]], %[[SELY1]]
+
+// CHECK: %[[PRED:.+]] = arith.cmpi eq, %[[TRUNC]], %[[C0]]
+// CHECK: %[[SEL:.+]] = arith.select %[[PRED]], %[[C5]], %[[SELY2]]
+// CHECK: return %[[SEL]]
+
+// -----
+
+func.func @ctlz_i24(%arg: i32) -> i24 {
+  %t = arith.trunci %arg : i32 to i24
+  %res = math.ctlz %t : i24
+  return %res : i24
+}
+
+// CHECK-LABEL: @ctlz_i24
+// CHECK-SAME: %[[ARG0:.+]]: i32
+// CHECK-DAG: %[[M4095:.+]] = arith.constant 4095 : i24
+// CHECK-DAG: %[[M262143:.+]] = arith.constant 262143 : i24
+// CHECK-DAG: %[[M2097151:.+]] = arith.constant 2097151 : i24
+// CHECK-DAG: %[[M8388607:.+]] = arith.constant 8388607 : i24
+
+// CHECK: %[[TRUNC:.+]] = arith.trunci %[[ARG0]] : i32 to i24
+// CHECK: arith.cmpi ule, {{.*}}, %[[M4095]]
+// CHECK: arith.cmpi ule, {{.*}}, %[[M262143]]
+// CHECK: arith.cmpi ule, {{.*}}, %[[M2097151]]
+// CHECK: arith.cmpi ule, {{.*}}, %[[M8388607]]
+// CHECK: arith.cmpi ule, {{.*}}, %[[M8388607]]
+
+// -----
+
 func.func @ctlz_vector(%arg: vector<4xi32>) -> vector<4xi32> {
   // CHECK-FILTER: math.ctlz
   %res = math.ctlz %arg : vector<4xi32>
